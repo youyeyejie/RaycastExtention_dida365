@@ -18,6 +18,16 @@ export function isTodayTask(task: Task, timeZone = didaTimeZone()): boolean {
   return Boolean(date && isSameDateInTimeZone(date, new Date(), timeZone));
 }
 
+export function taskDueStatus(task: Task, timeZone: string): "overdue" | "today" | undefined {
+  const due = parseTaskDate(task.dueDate);
+  if (!due) return undefined;
+
+  const now = new Date();
+  const dueToday = isSameDateInTimeZone(due, now, timeZone);
+  if (due < now && (!task.isAllDay || !dueToday)) return "overdue";
+  return dueToday ? "today" : undefined;
+}
+
 function isSameDateInTimeZone(a: Date, b: Date, timeZone: string): boolean {
   return dateKey(a, timeZone) === dateKey(b, timeZone);
 }

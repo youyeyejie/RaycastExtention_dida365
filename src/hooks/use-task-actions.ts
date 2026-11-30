@@ -2,10 +2,12 @@ import { showToast, Toast } from "@raycast/api";
 import { useCallback, useRef, type Dispatch, type SetStateAction } from "react";
 import { completeTask, describeApiError, updateTask } from "../api/dida365.js";
 import type { ChecklistItem, Task } from "../types.js";
+import { postponeDueDateToToday } from "../utils/date.js";
 import { isChecklistItemCompleted } from "../utils/task.js";
 
 export function useTaskActions(setTasks: Dispatch<SetStateAction<Task[]>>) {
   const checklistUpdates = useRef(new Map<string, Promise<Task>>());
+  const pendingPostponements = useRef(new Set<string>());
 
   const handleComplete = useCallback(
     async (task: Task) => {
@@ -72,5 +74,34 @@ export function useTaskActions(setTasks: Dispatch<SetStateAction<Task[]>>) {
     [setTasks],
   );
 
-  return { handleComplete, handleUpdateChecklistItem };
+  const handlePostponeToToday = useCallback(
+    async (task: Task, timeZone: string) => {
+      const dueDate = postponeDueDateToToday(task, timeZone);
+      if (!dueDate || pendingPostponements.current.has(task.id)) return;
+
+      pendingPostponements.current.add(task.id);
+      try {
+        const updated = await updateTask({ id: task.id, projectId: task.projectId, dueDate });
+        setTasks((current) =>
+          current.map((item) =>
+            item.id === task.id && item.projectId === task.projectId
+              ? { ...item, dueDate: updated?.dueDate ?? dueDate }
+              : item,
+          ),
+        );
+        await showToast({ style: Toast.Style.Success, title: "截止日期已顺延至今天" });
+      } catch (error) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "顺延截止日期失败",
+          message: describeApiError(error),
+        });
+      } finally {
+        pendingPostponements.current.delete(task.id);
+      }
+    },
+    [setTasks],
+  );
+
+  return { handleComplete, handleUpdateChecklistItem, handlePostponeToToday };
 }

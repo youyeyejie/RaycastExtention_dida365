@@ -17,7 +17,7 @@ export default function Command() {
   const { tasks, projects, setTasks, isLoading, needsSetup, loadTasks } = useOpenTasks({
     loadErrorTitle: "加载任务失败",
   });
-  const { handleComplete, handleUpdateChecklistItem } = useTaskActions(setTasks);
+  const { handleComplete, handleUpdateChecklistItem, handlePostponeToToday } = useTaskActions(setTasks);
 
   const filteredTasks = useMemo(() => {
     const visible = selectedProjectId ? tasks.filter((task) => task.projectId === selectedProjectId) : tasks;
@@ -58,6 +58,7 @@ export default function Command() {
       onProjectFilter={handleProjectFilter}
       taskGroups={taskGroups}
       onComplete={handleComplete}
+      onPostponeToToday={handlePostponeToToday}
       onEdit={handleEdit}
       onTogglePin={pinnedIds ? togglePin : undefined}
       onUpdateChecklistItem={handleUpdateChecklistItem}

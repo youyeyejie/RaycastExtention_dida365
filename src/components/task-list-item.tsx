@@ -6,12 +6,14 @@ import { taskDueStatus } from "../utils/task-dates.js";
 import { isChecklistItemCompleted, isChecklistTask, priorityLabel } from "../utils/task.js";
 
 const checklistShortcutKeys: readonly Keyboard.KeyEquivalent[] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+const dueColors = { overdue: Color.Red, today: Color.Orange, tomorrow: Color.Blue };
 
 export const TaskListItem = memo(function TaskListItem({
   task,
   isPinned,
   timeZone,
   onComplete,
+  onPostponeToToday,
   onEdit,
   onTogglePin,
   onProjectFilter,
@@ -22,6 +24,7 @@ export const TaskListItem = memo(function TaskListItem({
   isPinned?: boolean;
   timeZone: string;
   onComplete?: (task: Task) => Promise<void>;
+  onPostponeToToday: (task: Task, timeZone: string) => Promise<void>;
   onEdit?: (task: Task) => void;
   onTogglePin?: (task: Task) => Promise<void>;
   onProjectFilter?: () => void;
@@ -30,7 +33,7 @@ export const TaskListItem = memo(function TaskListItem({
 }) {
   const dueDate = formatCompactTaskDate(task.dueDate, timeZone);
   const dueStatus = taskDueStatus(task, timeZone);
-  const dueColor = dueStatus === "overdue" ? Color.Red : dueStatus === "today" ? Color.Orange : undefined;
+  const dueColor = dueStatus && dueColors[dueStatus];
 
   return (
     <List.Item
@@ -58,6 +61,14 @@ export const TaskListItem = memo(function TaskListItem({
               icon={Icon.CheckCircle}
               shortcut={onEdit ? { modifiers: ["cmd"], key: "return" } : undefined}
               onAction={() => onComplete(task)}
+            />
+          )}
+          {dueStatus === "overdue" && (
+            <Action
+              title="截止日期顺延至今天"
+              icon={Icon.Calendar}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
+              onAction={() => onPostponeToToday(task, timeZone)}
             />
           )}
           {onTogglePin && (

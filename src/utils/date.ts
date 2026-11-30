@@ -1,5 +1,6 @@
-import { parseTaskDate } from "./task-dates.js";
-import { didaTimeZone, timeZoneOffsetMinutes } from "./timezone.js";
+import type { Task } from "../types.js";
+import { parseTaskDate, taskDueStatus } from "./task-dates.js";
+import { dateInTimeZone, didaTimeZone, timeZoneOffsetMinutes } from "./timezone.js";
 
 const taskDateFormatters = new Map<string, Intl.DateTimeFormat>();
 const taskDateFormats = {
@@ -31,6 +32,22 @@ export function formatTaskDate(value?: string, timeZone = didaTimeZone(), isAllD
 
   const date = parseTaskDate(value);
   return date ? taskDateFormatter(timeZone, isAllDay ? "day" : "time").format(date) : value;
+}
+
+export function postponeDueDateToToday(task: Task, timeZone: string, now = new Date()): string | undefined {
+  const due = parseTaskDate(task.dueDate);
+  if (!due || taskDueStatus(task, timeZone, now) !== "overdue") return undefined;
+
+  const today = dateInTimeZone(now, timeZone);
+  if (task.isAllDay) {
+    today.setHours(0, 0, 0, 0);
+  } else {
+    const oldTime = dateInTimeZone(due, timeZone);
+    today.setHours(oldTime.getHours(), oldTime.getMinutes(), oldTime.getSeconds(), 0);
+    const rescheduled = parseTaskDate(toDidaDate(today, timeZone));
+    if (!rescheduled || rescheduled <= now) today.setHours(23, 59, 59, 0);
+  }
+  return toDidaDate(today, timeZone);
 }
 
 export function formatCompactTaskDate(value: string | null | undefined, timeZone: string): string | undefined {

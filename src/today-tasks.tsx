@@ -12,7 +12,7 @@ export default function Command() {
     loadErrorTitle: "加载今日任务失败",
     filterTasks: openTasksOnly,
   });
-  const { handleComplete, handleUpdateChecklistItem } = useTaskActions(setTasks);
+  const { handleComplete, handleUpdateChecklistItem, handlePostponeToToday } = useTaskActions(setTasks);
 
   const todayTasks = useMemo(() => {
     const filtered = tasks.filter((task) => isTodayTask(task));
@@ -32,6 +32,7 @@ export default function Command() {
       onSearchTextChange={setSearchText}
       taskGroups={taskGroups}
       onComplete={handleComplete}
+      onPostponeToToday={handlePostponeToToday}
       onUpdateChecklistItem={handleUpdateChecklistItem}
     />
   );

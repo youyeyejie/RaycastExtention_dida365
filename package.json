@@ -1,0 +1,123 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "dida365",
+  "title": "滴答清单",
+  "description": "创建、查看、编辑和完成滴答清单任务。",
+  "icon": "dida365-rounded.png",
+  "author": "youyeyejie",
+  "license": "MIT",
+  "type": "module",
+  "categories": [
+    "Productivity"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "add-task",
+      "title": "Add Task",
+      "subtitle": "滴答清单",
+      "description": "创建任务并设置截止日期、优先级、备注和提醒。",
+      "icon": "dida365-rounded.png",
+      "mode": "view"
+    },
+    {
+      "name": "tasks",
+      "title": "Tasks",
+      "subtitle": "滴答清单",
+      "description": "查看所有可访问清单中的未完成任务，编辑、移动或完成任务。",
+      "icon": "dida365-rounded.png",
+      "mode": "view"
+    },
+    {
+      "name": "today-tasks",
+      "title": "Today Tasks",
+      "subtitle": "滴答清单",
+      "description": "查看和完成今天到期的任务。",
+      "icon": "dida365-rounded.png",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiToken",
+      "title": "滴答清单 API 口令",
+      "description": "在滴答清单网页版的账户与安全设置中生成 API 口令。",
+      "type": "password",
+      "required": false
+    },
+    {
+      "name": "webSessionToken",
+      "title": "滴答清单网页会话（置顶同步）",
+      "description": "留空时使用本机置顶。同步时填写同一账号在滴答清单网页的 t Cookie 值。",
+      "type": "password",
+      "required": false
+    },
+    {
+      "name": "timeZone",
+      "title": "时区",
+      "description": "用于显示和设置任务时间，默认使用系统时区。中国区账户可选中国标准时间。",
+      "type": "dropdown",
+      "required": false,
+      "default": "system",
+      "data": [
+        {
+          "title": "跟随系统",
+          "value": "system"
+        },
+        {
+          "title": "中国标准时间",
+          "value": "Asia/Shanghai"
+        },
+        {
+          "title": "协调世界时（UTC）",
+          "value": "UTC"
+        },
+        {
+          "title": "美国东部",
+          "value": "America/New_York"
+        },
+        {
+          "title": "美国太平洋",
+          "value": "America/Los_Angeles"
+        },
+        {
+          "title": "中欧",
+          "value": "Europe/Berlin"
+        },
+        {
+          "title": "英国",
+          "value": "Europe/London"
+        },
+        {
+          "title": "日本",
+          "value": "Asia/Tokyo"
+        },
+        {
+          "title": "新加坡",
+          "value": "Asia/Singapore"
+        }
+      ]
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^1.104.18"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.5.0",
+    "typescript": "^5.8.0"
+  }
+}

@@ -1,0 +1,161 @@
+import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
+import { memo } from "react";
+import type { Task } from "../types.js";
+import { formatCompactTaskDate, formatTaskDate } from "../utils/date.js";
+import { isChecklistItemCompleted, isChecklistTask, priorityLabel } from "../utils/task.js";
+
+const checklistShortcutKeys: readonly Keyboard.KeyEquivalent[] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+export const TaskListItem = memo(function TaskListItem({
+  task,
+  isPinned,
+  timeZone,
+  onComplete,
+  onEdit,
+  onTogglePin,
+  onProjectFilter,
+  onUpdateChecklistItem,
+  onRefresh,
+}: {
+  task: Task;
+  isPinned?: boolean;
+  timeZone: string;
+  onComplete?: (task: Task) => Promise<void>;
+  onEdit?: (task: Task) => void;
+  onTogglePin?: (task: Task) => Promise<void>;
+  onProjectFilter?: () => void;
+  onUpdateChecklistItem?: (task: Task, itemIndex: number) => Promise<void>;
+  onRefresh?: () => Promise<void>;
+}) {
+  const dueDate = formatCompactTaskDate(task.dueDate, timeZone);
+
+  return (
+    <List.Item
+      id={task.id}
+      icon={{
+        source: Icon.Circle,
+        tintColor:
+          task.priority === 5
+            ? Color.Red
+            : task.priority === 3
+              ? Color.Orange
+              : task.priority === 1
+                ? Color.Blue
+                : Color.SecondaryText,
+      }}
+      title={task.title}
+      accessories={dueDate ? [{ text: dueDate }] : undefined}
+      detail={<List.Item.Detail markdown={taskMarkdown(task, timeZone)} />}
+      actions={
+        <ActionPanel>
+          {onEdit && <Action title="编辑任务" icon={Icon.Pencil} onAction={() => onEdit(task)} />}
+          {onComplete && (
+            <Action
+              title="完成任务"
+              icon={Icon.CheckCircle}
+              shortcut={onEdit ? { modifiers: ["cmd"], key: "return" } : undefined}
+              onAction={() => onComplete(task)}
+            />
+          )}
+          {onTogglePin && (
+            <Action
+              title={isPinned ? "取消置顶" : "置顶任务"}
+              icon={isPinned ? Icon.PinDisabled : Icon.Pin}
+              shortcut={{ modifiers: ["cmd"], key: "p" }}
+              onAction={() => onTogglePin(task)}
+            />
+          )}
+          {onProjectFilter && <ProjectFilterAction onAction={onProjectFilter} />}
+          <ChecklistActions task={task} onUpdateChecklistItem={onUpdateChecklistItem} />
+          <Action.CopyToClipboard
+            title="复制任务标题"
+            content={task.title}
+            shortcut={Keyboard.Shortcut.Common.CopyName}
+          />
+          <Action.CopyToClipboard
+            title="复制任务 ID"
+            content={`taskId=${task.id}\nprojectId=${task.projectId}`}
+            shortcut={Keyboard.Shortcut.Common.Copy}
+          />
+          {onRefresh && (
+            <Action
+              title="刷新任务"
+              icon={Icon.ArrowClockwise}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
+              onAction={onRefresh}
+            />
+          )}
+        </ActionPanel>
+      }
+    />
+  );
+});
+
+export function ProjectFilterAction({ onAction }: { onAction: () => void }) {
+  return (
+    <Action
+      title="按清单筛选"
+      icon={Icon.Filter}
+      shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+      onAction={onAction}
+    />
+  );
+}
+
+function taskMarkdown(task: Task, timeZone: string): string {
+  const date = (value: string) => formatTaskDate(value, timeZone, Boolean(task.isAllDay));
+  const summary = [
+    escapeMarkdown(task.projectName || "收集箱"),
+    task.priority && `${priorityLabel(task.priority)}优先级`,
+    task.reminders?.length && `${task.reminders.length} 个提醒`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const schedule = [task.startDate && `开始 ${date(task.startDate)}`, task.dueDate && `截止 ${date(task.dueDate)}`]
+    .filter(Boolean)
+    .join(" · ");
+  const notes = isChecklistTask(task) ? task.desc || task.content : task.content || task.desc;
+  const items = task.items ?? [];
+  const completed = items.filter(isChecklistItemCompleted).length;
+  const checklist = items.length
+    ? `**检查项 ${completed}/${items.length}**\n\n${items
+        .map((item) => `- ${isChecklistItemCompleted(item) ? "☑" : "☐"} ${escapeMarkdown(item.title)}`)
+        .join("\n")}`
+    : "";
+
+  // The detail renderer collapses empty Markdown lines.
+  return [`## ${escapeMarkdown(task.title)}`, "&nbsp;", summary, schedule, notes, checklist]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function ChecklistActions({
+  task,
+  onUpdateChecklistItem,
+}: {
+  task: Task;
+  onUpdateChecklistItem?: (task: Task, itemIndex: number) => Promise<void>;
+}) {
+  if (!onUpdateChecklistItem || !task.items?.length) return null;
+
+  return (
+    <ActionPanel.Submenu title="检查项" icon={Icon.CheckList}>
+      {task.items.map((item, index) => {
+        const key = checklistShortcutKeys[index];
+        return (
+          <Action
+            key={item.id ?? index}
+            title={item.title}
+            icon={isChecklistItemCompleted(item) ? Icon.CheckCircle : Icon.Circle}
+            shortcut={key ? { modifiers: ["cmd"], key } : undefined}
+            onAction={() => onUpdateChecklistItem(task, index)}
+          />
+        );
+      })}
+    </ActionPanel.Submenu>
+  );
+}
+
+function escapeMarkdown(value: string): string {
+  return value.replace(/([\\`*_{}[\]()#+\-.!|>])/g, "\\$1");
+}

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Task } from "../types.js";
 
 const WEB_API_URL = "https://api.dida365.com/api/v2";
+const UNPINNED_TIME = "-1";
 const device = JSON.stringify({
   platform: "web",
   channel: "website",
@@ -31,6 +32,7 @@ async function request<T>(token: string, path: "/batch/check/0" | "/batch/task",
     method: body ? "POST" : "GET",
     headers: {
       Cookie: `t=${token}`,
+      "Cache-Control": "no-cache",
       "Content-Type": "application/json",
       "X-Device": device,
     },
@@ -57,13 +59,39 @@ async function readWebTasks(token: string) {
 
 function pinnedIds(tasks: WebTask[]): string[] {
   return tasks
-    .filter((task) => task.pinnedTime)
+    .filter(isPinned)
     .sort((a, b) => Date.parse(b.pinnedTime ?? "") - Date.parse(a.pinnedTime ?? ""))
     .map((task) => task.id);
 }
 
+function isPinned(task: WebTask): boolean {
+  return Boolean(task.pinnedTime) && task.pinnedTime !== UNPINNED_TIME;
+}
+
 export async function listWebPins(token: string): Promise<string[]> {
   return pinnedIds((await readWebTasks(token)).tasks);
+}
+
+async function writeWebPin(token: string, current: WebTask, pinned: boolean) {
+  if (!current.etag) throw new Error("网页接口未返回任务版本，请刷新后重试。");
+
+  // The web endpoint takes a full task. Use its current revision and retain all other fields.
+  const modifiedTime = new Date().toISOString().replace(/Z$/, "+0000");
+  const result = await request<{ id2etag?: Record<string, string>; id2error?: Record<string, unknown> }>(
+    token,
+    "/batch/task",
+    {
+      add: [],
+      update: [{ ...current, pinnedTime: pinned ? modifiedTime : UNPINNED_TIME, modifiedTime }],
+      delete: [],
+      addAttachments: [],
+      updateAttachments: [],
+      deleteAttachments: [],
+    },
+  );
+  if (result?.id2error?.[current.id] || !result?.id2etag?.[current.id]) {
+    throw new Error("网页接口未确认更新，任务可能已变更，请刷新后重试。");
+  }
 }
 
 export async function setWebPin(
@@ -73,29 +101,25 @@ export async function setWebPin(
 ): Promise<string[]> {
   const snapshot = await readWebTasks(token);
   const projectId = task.projectId === "inbox" ? snapshot.inboxId : task.projectId;
-  const current = snapshot.tasks.find((item) => item.id === task.id && item.projectId === projectId);
+  const findTask = (tasks: WebTask[]) => tasks.find((item) => item.id === task.id && item.projectId === projectId);
+  const current = findTask(snapshot.tasks);
   if (!current) throw new Error("网页会话中找不到这项任务，请确认两个口令来自同一账号。");
-  if (Boolean(current.pinnedTime) === pinned) return pinnedIds(snapshot.tasks);
-  if (!current.etag) throw new Error("网页接口未返回任务版本，请刷新后重试。");
+  if (isPinned(current) === pinned) return pinnedIds(snapshot.tasks);
 
-  // The web endpoint takes a full task. Use its current revision and retain all other fields.
-  const result = await request<{ id2etag?: Record<string, string>; id2error?: Record<string, unknown> }>(
-    token,
-    "/batch/task",
-    {
-      add: [],
-      update: [{ ...current, pinnedTime: pinned ? new Date().toISOString() : null }],
-      delete: [],
-      addAttachments: [],
-      updateAttachments: [],
-      deleteAttachments: [],
-    },
-  );
-  if (result?.id2error?.[task.id] || !result?.id2etag?.[task.id]) {
-    throw new Error("网页接口未确认更新，任务可能已变更，请刷新后重试。");
+  async function readState() {
+    const { tasks } = await readWebTasks(token);
+    const saved = findTask(tasks);
+    if (!saved) throw new Error("网页任务已移动或不可见，请刷新后重试。");
+    return { tasks, saved };
   }
-  const verified = await readWebTasks(token);
-  const saved = verified.tasks.find((item) => item.id === task.id && item.projectId === projectId);
-  if (!saved || Boolean(saved.pinnedTime) !== pinned) throw new Error("无法确认网页置顶状态，请刷新后查看。");
-  return pinnedIds(verified.tasks);
+
+  await writeWebPin(token, current, pinned);
+  let result = await readState();
+  for (const delay of [250, 750]) {
+    if (isPinned(result.saved) === pinned || result.saved.pinnedTime !== current.pinnedTime) break;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    result = await readState();
+  }
+  if (isPinned(result.saved) !== pinned) throw new Error("网页端未确认置顶状态更新，请刷新后重试。");
+  return pinnedIds(result.tasks);
 }

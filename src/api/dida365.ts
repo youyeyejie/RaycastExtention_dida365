@@ -70,7 +70,7 @@ export async function listOpenTasks() {
 
   const results = await Promise.allSettled(projects.map((project) => loadProjectTasks(project)));
   const failedProjects: string[] = [];
-  const resolvedProjects: Project[] = [];
+  const resolvedProjects = new Map<string, Project>();
   const tasks = new Map<string, Task>();
   results.forEach((result, index) => {
     if (result.status === "rejected") {
@@ -78,29 +78,37 @@ export async function listOpenTasks() {
       return;
     }
     const { project, tasks: loaded } = result.value;
-    resolvedProjects.push(project);
+    resolvedProjects.set(project.id, project);
     for (const task of loaded) {
-      const projectId = task.projectId || project.id;
+      const projectId = task.projectId && task.projectId !== "inbox" ? task.projectId : project.id;
       tasks.set(task.id, { ...task, projectId, projectName: project.name, projectColor: project.color });
     }
   });
-  return { tasks: [...tasks.values()], projects: resolvedProjects, failedProjects };
+  return { tasks: [...tasks.values()], projects: [...resolvedProjects.values()], failedProjects };
 }
 
 async function loadProjectTasks(project: Project): Promise<{ project: Project; tasks: Task[] }> {
+  let data: ProjectData;
   try {
-    const data = await getProjectData(project.id);
-    return { project: { ...project, ...data.project }, tasks: data.tasks ?? [] };
+    data = await getProjectData(project.id);
   } catch (error) {
     if (project.id !== "inbox" || !(error instanceof Dida365Error) || ![400, 404].includes(error.status ?? 0)) {
       throw error;
     }
-    const tasks = await request<Task[]>("/task/filter", {
-      method: "POST",
-      body: JSON.stringify({ projectIds: ["inbox"], status: [0] }),
-    });
-    return { project: { ...project, id: tasks[0]?.projectId || project.id }, tasks };
+    data = {
+      tasks: await request<Task[]>("/task/filter", {
+        method: "POST",
+        body: JSON.stringify({ projectIds: ["inbox"], status: [0] }),
+      }),
+    };
   }
+  const tasks = data.tasks ?? [];
+  const resolved = { ...project, ...data.project };
+  // Inbox data can omit project metadata or return the alias alongside concrete task project IDs.
+  if (resolved.id === "inbox") {
+    resolved.id = tasks.find((task) => task.projectId && task.projectId !== "inbox")?.projectId ?? resolved.id;
+  }
+  return { project: resolved, tasks };
 }
 
 export async function createTask(input: CreateTaskInput): Promise<Task> {

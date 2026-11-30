@@ -35,7 +35,7 @@ export type Task = {
 };
 
 export type ProjectData = {
-  project: Project;
+  project?: Project;
   tasks?: Task[];
   columns?: unknown[];
 };

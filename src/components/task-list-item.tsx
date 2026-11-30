@@ -2,6 +2,7 @@ import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import { memo } from "react";
 import type { Task } from "../types.js";
 import { formatCompactTaskDate, formatTaskDate } from "../utils/date.js";
+import { isTodayTask } from "../utils/task-dates.js";
 import { isChecklistItemCompleted, isChecklistTask, priorityLabel } from "../utils/task.js";
 
 const checklistShortcutKeys: readonly Keyboard.KeyEquivalent[] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
@@ -44,7 +45,11 @@ export const TaskListItem = memo(function TaskListItem({
                 : Color.SecondaryText,
       }}
       title={task.title}
-      accessories={dueDate ? [{ text: dueDate }] : undefined}
+      accessories={
+        dueDate
+          ? [{ text: isTodayTask(task, timeZone) ? { value: dueDate, color: Color.Orange } : dueDate }]
+          : undefined
+      }
       detail={<List.Item.Detail markdown={taskMarkdown(task, timeZone)} />}
       actions={
         <ActionPanel>

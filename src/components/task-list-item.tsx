@@ -13,6 +13,7 @@ export const TaskListItem = memo(function TaskListItem({
   isPinned,
   timeZone,
   onComplete,
+  onReopen,
   onPostponeToToday,
   onEdit,
   onTogglePin,
@@ -24,6 +25,7 @@ export const TaskListItem = memo(function TaskListItem({
   isPinned?: boolean;
   timeZone: string;
   onComplete?: (task: Task) => Promise<void>;
+  onReopen?: (task: Task) => Promise<void>;
   onPostponeToToday: (task: Task, timeZone: string) => Promise<void>;
   onEdit?: (task: Task) => void;
   onTogglePin?: (task: Task) => Promise<void>;
@@ -31,6 +33,44 @@ export const TaskListItem = memo(function TaskListItem({
   onUpdateChecklistItem?: (task: Task, itemIndex: number) => Promise<void>;
   onRefresh?: () => Promise<void>;
 }) {
+  if (task.status === 2) {
+    return (
+      <List.Item
+        id={`completed-${task.id}`}
+        title={task.title}
+        icon={{ source: Icon.CheckCircle, tintColor: Color.SecondaryText }}
+        accessories={
+          task.completedTime
+            ? [{ text: formatCompactTaskDate(task.completedTime, timeZone), tooltip: "完成日期" }]
+            : undefined
+        }
+        detail={<List.Item.Detail markdown={taskMarkdown(task, timeZone)} />}
+        actions={
+          <ActionPanel>
+            {onEdit && <Action title="编辑任务" icon={Icon.Pencil} onAction={() => onEdit(task)} />}
+            {onReopen && (
+              <Action
+                title="取消完成"
+                icon={Icon.ArrowCounterClockwise}
+                shortcut={{ modifiers: ["cmd"], key: "return" }}
+                onAction={() => onReopen(task)}
+              />
+            )}
+            <Action.CopyToClipboard title="复制任务标题" content={task.title} />
+            {onProjectFilter && <ProjectFilterAction onAction={onProjectFilter} />}
+            {onRefresh && (
+              <Action
+                title="刷新任务"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={onRefresh}
+              />
+            )}
+          </ActionPanel>
+        }
+      />
+    );
+  }
   const dueDate = formatCompactTaskDate(task.dueDate, timeZone);
   const dueStatus = taskDueStatus(task, timeZone);
   const dueColor = dueStatus && dueColors[dueStatus];
@@ -138,7 +178,9 @@ function taskMarkdown(task: Task, timeZone: string): string {
     : "";
 
   // The detail renderer collapses empty Markdown lines.
-  return [`## ${escapeMarkdown(task.title)}`, "&nbsp;", summary, schedule, notes, checklist]
+  const completion =
+    task.status === 2 && task.completedTime && `完成于 ${formatTaskDate(task.completedTime, timeZone)}`;
+  return [`## ${escapeMarkdown(task.title)}`, "&nbsp;", summary, completion, schedule, notes, checklist]
     .filter(Boolean)
     .join("\n\n");
 }

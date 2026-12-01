@@ -118,6 +118,15 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
   });
 }
 
+export async function listRecentlyCompletedTasks(): Promise<Task[]> {
+  const now = Date.now();
+  const body = {
+    startDate: new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString().replace(/Z$/, "+0000"),
+    endDate: new Date(now).toISOString().replace(/Z$/, "+0000"),
+  };
+  return (await request<Task[]>("/task/completed", { method: "POST", body: JSON.stringify(body) })) ?? [];
+}
+
 type TaskUpdate = Pick<Task, "id" | "projectId"> & Partial<Task>;
 
 export async function updateTask(task: TaskUpdate): Promise<Task | undefined> {

@@ -1,3 +1,4 @@
+import { getPreferenceValues } from "@raycast/api";
 import { randomBytes } from "node:crypto";
 import type { Task } from "../types.js";
 
@@ -15,6 +16,7 @@ type WebTask = {
   id: string;
   projectId: string;
   etag?: string;
+  status?: number;
   pinnedTime?: string | null;
 };
 
@@ -23,7 +25,11 @@ type WebSnapshot = {
   syncTaskBean?: { update?: WebTask[] };
 };
 
-async function request<T>(token: string, path: "/batch/check/0" | "/batch/task", body?: object): Promise<T> {
+async function request<T>(
+  token: string,
+  path: "/batch/check/0" | "/batch/task" | `/task/${string}`,
+  body?: object,
+): Promise<T> {
   if (!/^[A-Za-z0-9._~+/%=-]+$/.test(token)) {
     throw new Error("请在扩展设置中填写网页 Cookie t 的值。");
   }
@@ -72,17 +78,14 @@ export async function listWebPins(token: string): Promise<string[]> {
   return pinnedIds((await readWebTasks(token)).tasks);
 }
 
-async function writeWebPin(token: string, current: WebTask, pinned: boolean) {
+async function writeWebTask(token: string, current: WebTask, changes: Record<string, unknown>) {
   if (!current.etag) throw new Error("网页接口未返回任务版本，请刷新后重试。");
-
-  // The web endpoint takes a full task. Use its current revision and retain all other fields.
-  const modifiedTime = new Date().toISOString().replace(/Z$/, "+0000");
   const result = await request<{ id2etag?: Record<string, string>; id2error?: Record<string, unknown> }>(
     token,
     "/batch/task",
     {
       add: [],
-      update: [{ ...current, pinnedTime: pinned ? modifiedTime : UNPINNED_TIME, modifiedTime }],
+      update: [{ ...current, ...changes, modifiedTime: new Date().toISOString().replace(/Z$/, "+0000") }],
       delete: [],
       addAttachments: [],
       updateAttachments: [],
@@ -113,7 +116,9 @@ export async function setWebPin(
     return { tasks, saved };
   }
 
-  await writeWebPin(token, current, pinned);
+  await writeWebTask(token, current, {
+    pinnedTime: pinned ? new Date().toISOString().replace(/Z$/, "+0000") : UNPINNED_TIME,
+  });
   let result = await readState();
   for (const delay of [250, 750]) {
     if (isPinned(result.saved) === pinned || result.saved.pinnedTime !== current.pinnedTime) break;
@@ -122,4 +127,18 @@ export async function setWebPin(
   }
   if (isPinned(result.saved) !== pinned) throw new Error("网页端未确认置顶状态更新，请刷新后重试。");
   return pinnedIds(result.tasks);
+}
+
+export async function reopenTask(task: Task): Promise<void> {
+  const token = getPreferenceValues<Preferences>().webSessionToken?.trim();
+  if (!token) throw new Error("请在扩展设置中填写滴答清单网页会话，以取消任务完成状态。");
+  const path = `/task/${encodeURIComponent(task.id)}?projectId=${encodeURIComponent(task.projectId)}` as const;
+  const current = await request<WebTask>(token, path);
+  if (current.id !== task.id || current.projectId !== task.projectId)
+    throw new Error("网页会话中的任务与当前任务不一致。");
+  if (current.status === 0) return;
+  if (current.status !== 2) throw new Error("任务状态已变化，请刷新后重试。");
+  await writeWebTask(token, current, { status: 0, completedTime: null, completedUserId: undefined });
+  const saved = await request<WebTask>(token, path);
+  if (saved.id !== task.id || saved.status !== 0) throw new Error("尚未确认任务已恢复，请刷新后查看。");
 }

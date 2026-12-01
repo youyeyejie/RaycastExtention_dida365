@@ -5,7 +5,7 @@ import type { ChecklistItem, Task } from "../types.js";
 import { postponeDueDateToToday } from "../utils/date.js";
 import { isChecklistItemCompleted } from "../utils/task.js";
 
-export function useTaskActions(setTasks: Dispatch<SetStateAction<Task[]>>) {
+export function useTaskActions(setTasks: Dispatch<SetStateAction<Task[]>>, onCompleted?: (task: Task) => void) {
   const checklistUpdates = useRef(new Map<string, Promise<Task>>());
   const pendingPostponements = useRef(new Set<string>());
 
@@ -18,6 +18,7 @@ export function useTaskActions(setTasks: Dispatch<SetStateAction<Task[]>>) {
 
       try {
         await completeTask(task);
+        onCompleted?.({ ...task, status: 2, completedTime: new Date().toISOString() });
         setTasks((current) => current.filter((item) => item.id !== task.id));
         toast.style = Toast.Style.Success;
         toast.title = "任务已完成";
@@ -27,7 +28,7 @@ export function useTaskActions(setTasks: Dispatch<SetStateAction<Task[]>>) {
         toast.message = describeApiError(error);
       }
     },
-    [setTasks],
+    [setTasks, onCompleted],
   );
 
   const handleUpdateChecklistItem = useCallback(

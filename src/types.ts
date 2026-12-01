@@ -24,6 +24,7 @@ export type Task = {
   desc?: string;
   kind?: string;
   dueDate?: string | null;
+  completedTime?: string;
   startDate?: string | null;
   timeZone?: string;
   isAllDay?: boolean | null;

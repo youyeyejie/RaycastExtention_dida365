@@ -11,6 +11,7 @@ type TaskGroupListProps = {
   onSearchTextChange: (text: string) => void;
   taskGroups: TaskGroup[];
   onComplete: (task: Task) => Promise<void>;
+  onReopen?: (task: Task) => Promise<void>;
   onPostponeToToday: (task: Task, timeZone: string) => Promise<void>;
   onEdit?: (task: Task) => void;
   onTogglePin?: (task: Task) => Promise<void>;
@@ -25,6 +26,7 @@ export function TaskGroupList({
   onSearchTextChange,
   taskGroups,
   onComplete,
+  onReopen,
   onPostponeToToday,
   onEdit,
   onTogglePin,
@@ -58,6 +60,7 @@ export function TaskGroupList({
               task={task}
               isPinned={group.isPinned}
               timeZone={timeZone}
+              onReopen={onReopen}
               onComplete={onComplete}
               onPostponeToToday={onPostponeToToday}
               onEdit={onEdit}

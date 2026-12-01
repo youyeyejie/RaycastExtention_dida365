@@ -6,6 +6,7 @@ import { reminderTrigger, toDidaDate } from "../utils/date.js";
 import { parseTaskDate } from "../utils/task-dates.js";
 import { isChecklistTask } from "../utils/task.js";
 import { dateInTimeZone, didaTimeZone } from "../utils/timezone.js";
+import { ScheduleMode, ScheduleFields, readSchedule } from "./schedule-fields.js";
 import { PriorityDropdown, ReminderDropdown } from "./form-fields.js";
 
 type Values = {
@@ -13,9 +14,8 @@ type Values = {
   notes: string;
   projectId: string;
   priority: string;
-  startDate: Date | null;
-  dueDate: Date | null;
-  isAllDay: boolean;
+  startDate: string;
+  dueDate: string;
   reminder: string;
   newItems?: string;
 } & Partial<Record<`item-${number}`, string>>;
@@ -44,7 +44,6 @@ export function EditTaskForm({
   const options = projects.some(({ id }) => id === task.projectId)
     ? projects
     : [{ id: task.projectId, name: task.projectName || "当前清单" }, ...projects];
-  const pickerType = isAllDay ? Form.DatePicker.Type.Date : Form.DatePicker.Type.DateTime;
 
   async function handleSubmit(values: Values) {
     if (saving.current) return;
@@ -63,16 +62,21 @@ export function EditTaskForm({
     const priority = Number(values.priority) as TaskPriority;
     if (priority !== (current.priority ?? 0)) changes.priority = priority;
 
-    const allDayChanged = values.isAllDay !== Boolean(task.isAllDay);
+    const allDayChanged = isAllDay !== Boolean(task.isAllDay);
     for (const [field, initial] of [
       ["startDate", initialStart],
       ["dueDate", initialDue],
     ] as const) {
-      const chosen = values[field];
+      if (values[field] === "existing" && isAllDay && !allDayChanged) continue;
+      let chosen: Date | null;
+      try {
+        chosen = readSchedule(values, field, initial, isAllDay, timeZone);
+      } catch (error) {
+        await showToast({ style: Toast.Style.Failure, title: "请检查日程", message: describeApiError(error) });
+        return;
+      }
       if (chosen?.getTime() === initial?.getTime() && !(chosen && allDayChanged)) continue;
-      const date = chosen ? new Date(chosen) : null;
-      if (date && values.isAllDay) date.setHours(0, 0, 0, 0);
-      const encoded = toDidaDate(date, timeZone) ?? null;
+      const encoded = toDidaDate(chosen, timeZone) ?? null;
       if (encoded !== (current[field] ?? null)) changes[field] = encoded;
     }
 
@@ -81,9 +85,9 @@ export function EditTaskForm({
     if (
       Object.hasOwn(changes, "startDate") ||
       Object.hasOwn(changes, "dueDate") ||
-      (allDayChanged && values.isAllDay !== Boolean(current.isAllDay))
+      (allDayChanged && isAllDay !== Boolean(current.isAllDay))
     ) {
-      changes.isAllDay = startDate || dueDate ? values.isAllDay : null;
+      changes.isAllDay = startDate || dueDate ? isAllDay : null;
       if (startDate || dueDate) changes.timeZone = timeZone;
       if (startDate && dueDate && startDate > dueDate) {
         await showToast({ style: Toast.Style.Failure, title: "截止时间不能早于开始时间" });
@@ -126,7 +130,12 @@ export function EditTaskForm({
     let updatedFields = false;
     try {
       if (Object.keys(changes).length) {
-        const updated = await updateTask({ ...changes, id: current.id, projectId: current.projectId });
+        const updated = await updateTask({
+          ...changes,
+          id: current.id,
+          projectId: current.projectId,
+          ...(current.status === 2 && { status: 2 }),
+        });
         persisted.current = { ...current, ...changes, ...updated, projectId: current.projectId };
         updatedFields = true;
         onSave(persisted.current);
@@ -174,9 +183,9 @@ export function EditTaskForm({
       <PriorityDropdown priority={task.priority} />
       <Form.TextArea id="notes" defaultValue={task[notesField] ?? ""} title="备注" />
       <Form.Separator />
-      <Form.Checkbox id="isAllDay" label="全天" value={isAllDay} onChange={setIsAllDay} title="日程" />
-      <Form.DatePicker id="startDate" defaultValue={initialStart} type={pickerType} title="开始时间" />
-      <Form.DatePicker id="dueDate" defaultValue={initialDue} type={pickerType} title="截止时间" />
+      <ScheduleMode allDay={isAllDay} onChange={setIsAllDay} />
+      <ScheduleFields field="startDate" title="开始" initial={initialStart} allDay={isAllDay} />
+      <ScheduleFields field="dueDate" title="截止" initial={initialDue} allDay={isAllDay} />
       <ReminderDropdown keepExisting />
       {isChecklist && (
         <>

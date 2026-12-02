@@ -58,7 +58,8 @@ export function EditTaskForm({
     const target = options.find(({ id }) => id === values.projectId);
     const changes: Partial<Task> = {};
     if (values.title !== current.title) changes.title = title;
-    if (values.notes !== (current[notesField] ?? "")) changes[notesField] = values.notes;
+    const currentNotesField = isChecklistTask(current) ? "desc" : notesField;
+    if (values.notes !== (current[currentNotesField] ?? "")) changes[currentNotesField] = values.notes;
     const priority = Number(values.priority) as TaskPriority;
     if (priority !== (current.priority ?? 0)) changes.priority = priority;
 
@@ -104,7 +105,7 @@ export function EditTaskForm({
       if (JSON.stringify(reminders) !== JSON.stringify(current.reminders ?? [])) changes.reminders = reminders;
     }
 
-    if (isChecklist) {
+    if (isChecklistTask(current) || values.newItems?.trim()) {
       const existing = current.items ?? [];
       const originalCount = task.items?.length ?? 0;
       const newTitles = (values.newItems ?? "")
@@ -123,6 +124,10 @@ export function EditTaskForm({
       }));
       const items = [...editedItems, ...addedItems];
       if (JSON.stringify(items) !== JSON.stringify(existing)) changes.items = items;
+      if (!isChecklistTask(current) && addedItems.length) {
+        changes.kind = "CHECKLIST";
+        changes.desc = values.notes;
+      }
     }
 
     saving.current = true;
@@ -187,20 +192,16 @@ export function EditTaskForm({
       <ScheduleFields field="startDate" title="开始" initial={initialStart} allDay={isAllDay} />
       <ScheduleFields field="dueDate" title="截止" initial={initialDue} allDay={isAllDay} />
       <ReminderDropdown keepExisting />
-      {isChecklist && (
-        <>
-          <Form.Separator />
-          {task.items?.map((item, index) => (
-            <Form.TextField
-              key={item.id ?? index}
-              id={`item-${index}`}
-              defaultValue={item.title}
-              title={`检查项 ${index + 1}`}
-            />
-          ))}
-          <Form.TextArea id="newItems" placeholder="每行一项" title="添加检查项" />
-        </>
-      )}
+      <Form.Separator />
+      {task.items?.map((item, index) => (
+        <Form.TextField
+          key={item.id ?? index}
+          id={`item-${index}`}
+          defaultValue={item.title}
+          title={`检查项 ${index + 1}`}
+        />
+      ))}
+      <Form.TextArea id="newItems" placeholder="每行一项" title="添加检查项" />
     </Form>
   );
 }

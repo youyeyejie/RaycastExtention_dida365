@@ -1,6 +1,7 @@
 import { showToast, Toast } from "@raycast/api";
 import { useCallback, useEffect, useState } from "react";
 import { describeApiError, listOpenTasks } from "../api/dida365.js";
+import { hasVipMembership } from "../api/web-pins.js";
 import { isMissingApiToken } from "../setup.js";
 import type { Project, Task } from "../types.js";
 
@@ -11,6 +12,7 @@ type UseOpenTasksOptions = {
 
 export function useOpenTasks({ loadErrorTitle, filterTasks }: UseOpenTasksOptions) {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [showStartDate, setShowStartDate] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [needsSetup, setNeedsSetup] = useState(false);
@@ -18,7 +20,8 @@ export function useOpenTasks({ loadErrorTitle, filterTasks }: UseOpenTasksOption
   const loadTasks = useCallback(async () => {
     setIsLoading(true);
     try {
-      const loaded = await listOpenTasks();
+      const [loaded, isVip] = await Promise.all([listOpenTasks(), hasVipMembership().catch(() => false)]);
+      setShowStartDate(isVip);
       setProjects(loaded.projects);
       setTasks(filterTasks ? filterTasks(loaded.tasks) : loaded.tasks);
       if (loaded.failedProjects.length) {
@@ -48,5 +51,5 @@ export function useOpenTasks({ loadErrorTitle, filterTasks }: UseOpenTasksOption
     void loadTasks();
   }, [loadTasks]);
 
-  return { tasks, projects, setTasks, isLoading, needsSetup, loadTasks };
+  return { tasks, projects, showStartDate, setTasks, isLoading, needsSetup, loadTasks };
 }

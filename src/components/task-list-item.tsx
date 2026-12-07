@@ -9,11 +9,13 @@ const checklistShortcutKeys: readonly Keyboard.KeyEquivalent[] = ["1", "2", "3",
 const dueColors = { overdue: Color.Red, today: Color.Orange, tomorrow: Color.Blue };
 
 export const TaskListItem = memo(function TaskListItem({
+  showStartDate,
   task,
   isPinned,
   timeZone,
   onComplete,
   onReopen,
+  onUndoCompletion,
   onPostponeToToday,
   onEdit,
   onTogglePin,
@@ -21,10 +23,12 @@ export const TaskListItem = memo(function TaskListItem({
   onUpdateChecklistItem,
   onRefresh,
 }: {
+  showStartDate: boolean;
   task: Task;
   isPinned?: boolean;
   timeZone: string;
   onComplete?: (task: Task) => Promise<void>;
+  onUndoCompletion?: () => Promise<void>;
   onReopen?: (task: Task) => Promise<void>;
   onPostponeToToday: (task: Task, timeZone: string) => Promise<void>;
   onEdit?: (task: Task) => void;
@@ -44,7 +48,7 @@ export const TaskListItem = memo(function TaskListItem({
             ? [{ text: formatCompactTaskDate(task.completedTime, timeZone), tooltip: "完成日期" }]
             : undefined
         }
-        detail={<List.Item.Detail markdown={taskMarkdown(task, timeZone)} />}
+        detail={<List.Item.Detail markdown={taskMarkdown(task, timeZone, showStartDate)} />}
         actions={
           <ActionPanel>
             {onEdit && <Action title="编辑任务" icon={Icon.Pencil} onAction={() => onEdit(task)} />}
@@ -57,6 +61,7 @@ export const TaskListItem = memo(function TaskListItem({
               />
             )}
             <Action.CopyToClipboard title="复制任务标题" content={task.title} />
+            {onUndoCompletion && <UndoCompletionAction onAction={onUndoCompletion} />}
             {onProjectFilter && <ProjectFilterAction onAction={onProjectFilter} />}
             {onRefresh && (
               <Action
@@ -91,7 +96,7 @@ export const TaskListItem = memo(function TaskListItem({
       }}
       title={task.title}
       accessories={dueDate ? [{ text: dueColor ? { value: dueDate, color: dueColor } : dueDate }] : undefined}
-      detail={<List.Item.Detail markdown={taskMarkdown(task, timeZone)} />}
+      detail={<List.Item.Detail markdown={taskMarkdown(task, timeZone, showStartDate)} />}
       actions={
         <ActionPanel>
           {onEdit && <Action title="编辑任务" icon={Icon.Pencil} onAction={() => onEdit(task)} />}
@@ -119,6 +124,7 @@ export const TaskListItem = memo(function TaskListItem({
               onAction={() => onTogglePin(task)}
             />
           )}
+          {onUndoCompletion && <UndoCompletionAction onAction={onUndoCompletion} />}
           {onProjectFilter && <ProjectFilterAction onAction={onProjectFilter} />}
           <ChecklistActions task={task} onUpdateChecklistItem={onUpdateChecklistItem} />
           <Action.CopyToClipboard
@@ -145,6 +151,12 @@ export const TaskListItem = memo(function TaskListItem({
   );
 });
 
+export function UndoCompletionAction({ onAction }: { onAction: () => Promise<void> }) {
+  return (
+    <Action title="撤销上一次完成" icon={Icon.Undo} shortcut={{ modifiers: ["cmd"], key: "z" }} onAction={onAction} />
+  );
+}
+
 export function ProjectFilterAction({ onAction }: { onAction: () => void }) {
   return (
     <Action
@@ -156,7 +168,7 @@ export function ProjectFilterAction({ onAction }: { onAction: () => void }) {
   );
 }
 
-function taskMarkdown(task: Task, timeZone: string): string {
+function taskMarkdown(task: Task, timeZone: string, showStartDate: boolean): string {
   const date = (value: string) => formatTaskDate(value, timeZone, Boolean(task.isAllDay));
   const summary = [
     escapeMarkdown(task.projectName || "收集箱"),
@@ -165,7 +177,10 @@ function taskMarkdown(task: Task, timeZone: string): string {
   ]
     .filter(Boolean)
     .join(" · ");
-  const schedule = [task.startDate && `开始 ${date(task.startDate)}`, task.dueDate && `截止 ${date(task.dueDate)}`]
+  const schedule = [
+    showStartDate && task.startDate && `开始 ${date(task.startDate)}`,
+    task.dueDate && `截止 ${date(task.dueDate)}`,
+  ]
     .filter(Boolean)
     .join(" · ");
   const notes = isChecklistTask(task) ? task.desc || task.content : task.content || task.desc;

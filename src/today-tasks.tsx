@@ -8,7 +8,7 @@ import { filterTasksBySearch, groupTasksByProject, openTasksOnly } from "./utils
 
 export default function Command() {
   const [searchText, setSearchText] = useState("");
-  const { tasks, setTasks, isLoading, needsSetup } = useOpenTasks({
+  const { tasks, setTasks, showStartDate, isLoading, needsSetup } = useOpenTasks({
     loadErrorTitle: "加载今日任务失败",
     filterTasks: openTasksOnly,
   });
@@ -27,6 +27,7 @@ export default function Command() {
 
   return (
     <TaskGroupList
+      showStartDate={showStartDate}
       isLoading={isLoading}
       searchBarPlaceholder="搜索今日任务…"
       onSearchTextChange={setSearchText}

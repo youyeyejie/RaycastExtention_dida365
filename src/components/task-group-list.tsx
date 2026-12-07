@@ -2,15 +2,17 @@ import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import type { Task } from "../types.js";
 import type { TaskGroup } from "../utils/task.js";
 import { didaTimeZone } from "../utils/timezone.js";
-import { ProjectFilterAction, TaskListItem } from "./task-list-item.js";
+import { ProjectFilterAction, TaskListItem, UndoCompletionAction } from "./task-list-item.js";
 
 type TaskGroupListProps = {
+  showStartDate: boolean;
   isLoading: boolean;
   searchBarPlaceholder: string;
   onProjectFilter?: () => void;
   onSearchTextChange: (text: string) => void;
   taskGroups: TaskGroup[];
   onComplete: (task: Task) => Promise<void>;
+  onUndoCompletion?: () => Promise<void>;
   onReopen?: (task: Task) => Promise<void>;
   onPostponeToToday: (task: Task, timeZone: string) => Promise<void>;
   onEdit?: (task: Task) => void;
@@ -20,6 +22,7 @@ type TaskGroupListProps = {
 };
 
 export function TaskGroupList({
+  showStartDate,
   isLoading,
   searchBarPlaceholder,
   onProjectFilter,
@@ -27,6 +30,7 @@ export function TaskGroupList({
   taskGroups,
   onComplete,
   onReopen,
+  onUndoCompletion,
   onPostponeToToday,
   onEdit,
   onTogglePin,
@@ -43,10 +47,11 @@ export function TaskGroupList({
       filtering={false}
       throttle
       actions={
-        (onProjectFilter || onRefresh) && (
+        (onProjectFilter || onRefresh || onUndoCompletion) && (
           <ActionPanel>
             {onProjectFilter && <ProjectFilterAction onAction={onProjectFilter} />}
             {onRefresh && <Action title="刷新任务" icon={Icon.ArrowClockwise} onAction={onRefresh} />}
+            {onUndoCompletion && <UndoCompletionAction onAction={onUndoCompletion} />}
           </ActionPanel>
         )
       }
@@ -59,8 +64,10 @@ export function TaskGroupList({
               key={task.id}
               task={task}
               isPinned={group.isPinned}
+              showStartDate={showStartDate}
               timeZone={timeZone}
               onReopen={onReopen}
+              onUndoCompletion={onUndoCompletion}
               onComplete={onComplete}
               onPostponeToToday={onPostponeToToday}
               onEdit={onEdit}

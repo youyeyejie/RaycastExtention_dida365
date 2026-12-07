@@ -17,10 +17,11 @@ export default function Command() {
   const [searchText, setSearchText] = useState("");
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const { pinnedIds, refreshPins, togglePin } = useTaskPins();
-  const { tasks, projects, setTasks, isLoading, needsSetup, loadTasks } = useOpenTasks({
+  const { tasks, projects, setTasks, showStartDate, isLoading, needsSetup, loadTasks } = useOpenTasks({
     loadErrorTitle: "加载任务失败",
   });
   const [completedTasks, setCompletedTasks] = useState<Task[]>([]);
+  const [lastCompletedId, setLastCompletedId] = useState<string>();
   const historyRequest = useRef(0);
   const loadHistory = useCallback(async () => {
     const generation = ++historyRequest.current;
@@ -52,6 +53,7 @@ export default function Command() {
     };
   }, [loadHistory]);
   const recordCompletion = useCallback((task: Task) => {
+    setLastCompletedId(task.id);
     setCompletedTasks((current) => [task, ...current.filter((item) => item.id !== task.id)]);
   }, []);
   const { handleComplete, handleUpdateChecklistItem, handlePostponeToToday } = useTaskActions(
@@ -88,9 +90,10 @@ export default function Command() {
       reopening.current.add(task.id);
       try {
         await reopenTask(task);
+        setLastCompletedId((latest) => (latest === task.id ? undefined : latest));
         historyRequest.current++;
         setCompletedTasks((current) => current.filter((item) => item.id !== task.id));
-        const open = { ...task, status: 0, completedTime: undefined };
+        const open = { ...task, status: 0, completedTime: undefined, modifiedTime: new Date().toISOString() };
         setTasks((current) => [open, ...current.filter((item) => item.id !== task.id)]);
         await showToast({ style: Toast.Style.Success, title: "已恢复为未完成" });
       } catch (error) {
@@ -101,6 +104,11 @@ export default function Command() {
     },
     [setTasks],
   );
+
+  const lastCompleted = completedTasks.find((task) => task.id === lastCompletedId);
+  const undoCompletion = useCallback(async () => {
+    if (lastCompleted) await handleReopen(lastCompleted);
+  }, [lastCompleted, handleReopen]);
 
   const handleSave = useCallback(
     (task: Task) => {
@@ -114,8 +122,9 @@ export default function Command() {
     [setTasks],
   );
   const handleEdit = useCallback(
-    (task: Task) => push(<EditTaskForm task={task} projects={projects} onSave={handleSave} />),
-    [push, projects, handleSave],
+    (task: Task) =>
+      push(<EditTaskForm showStartDate={showStartDate} task={task} projects={projects} onSave={handleSave} />),
+    [push, projects, handleSave, showStartDate],
   );
   const handleProjectFilter = useCallback(
     () =>
@@ -129,12 +138,14 @@ export default function Command() {
 
   return (
     <TaskGroupList
+      showStartDate={showStartDate}
       isLoading={isLoading}
       searchBarPlaceholder="搜索任务、备注或清单…"
       onSearchTextChange={setSearchText}
       onProjectFilter={handleProjectFilter}
       taskGroups={taskGroups}
       onReopen={handleReopen}
+      onUndoCompletion={lastCompleted ? undoCompletion : undefined}
       onComplete={handleComplete}
       onPostponeToToday={handlePostponeToToday}
       onEdit={handleEdit}

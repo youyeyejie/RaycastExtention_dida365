@@ -1,4 +1,6 @@
 import type { ChecklistItem, Task, TaskPriority } from "../types.js";
+import { parseTaskDate, taskDueStatus } from "./task-dates.js";
+import { didaTimeZone } from "./timezone.js";
 
 export function priorityLabel(priority?: TaskPriority): string {
   switch (priority) {
@@ -56,18 +58,43 @@ export type TaskGroup = {
 };
 
 export function groupTasksWithPins(tasks: Task[], pinnedIds: readonly string[]): TaskGroup[] {
-  const remaining = new Map(tasks.map((task) => [task.id, task]));
+  const pinnedSet = new Set(pinnedIds);
+  const remaining: Task[] = [];
   const pinned: Task[] = [];
-  for (const id of pinnedIds) {
-    const task = remaining.get(id);
-    if (task) {
-      pinned.push(task);
-      remaining.delete(id);
-    }
+  for (const task of sortOpenTasks(tasks)) {
+    if (pinnedSet.has(task.id)) pinned.push(task);
+    else remaining.push(task);
   }
 
-  const groups = groupTasksByProject([...remaining.values()]);
+  const groups = groupTasksByProject(remaining);
   return pinned.length ? [{ key: "pinned-tasks", title: "置顶", tasks: pinned, isPinned: true }, ...groups] : groups;
+}
+
+const priorityPoints: Record<TaskPriority, number> = { 0: 0, 1: 1, 3: 2, 5: 3 };
+const deadlinePoints = { overdue: 4, today: 3, tomorrow: 2 };
+
+function sortOpenTasks(tasks: Task[]): Task[] {
+  const now = new Date();
+  const timeZone = didaTimeZone();
+  const ranked = tasks.map((task) => {
+    const due = parseTaskDate(task.dueDate);
+    const status = due && taskDueStatus(task, timeZone, now);
+    const urgency = status ? deadlinePoints[status] : due ? 1 : 0;
+    const updated = parseTaskDate(task.modifiedTime) ?? parseTaskDate(task.createdTime);
+    return {
+      task,
+      score: urgency + (priorityPoints[task.priority ?? 0] ?? 0),
+      deadline: due?.getTime() ?? Infinity,
+      activity: updated?.getTime() ?? -Infinity,
+    };
+  });
+  ranked.sort((a, b) => {
+    if (a.score !== b.score) return b.score - a.score;
+    if (a.deadline !== b.deadline) return a.deadline - b.deadline;
+    if (a.activity !== b.activity) return b.activity - a.activity;
+    return 0;
+  });
+  return ranked.map(({ task }) => task);
 }
 
 export function groupTasksByProject(tasks: Task[]): TaskGroup[] {

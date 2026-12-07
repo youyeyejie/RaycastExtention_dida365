@@ -21,10 +21,12 @@ type Values = {
 } & Partial<Record<`item-${number}`, string>>;
 
 export function EditTaskForm({
+  showStartDate,
   task,
   projects,
   onSave,
 }: {
+  showStartDate: boolean;
   task: Task;
   projects: Project[];
   onSave: (task: Task) => void;
@@ -68,6 +70,7 @@ export function EditTaskForm({
       ["startDate", initialStart],
       ["dueDate", initialDue],
     ] as const) {
+      if (field === "startDate" && !showStartDate) continue;
       if (values[field] === "existing" && isAllDay && !allDayChanged) continue;
       let chosen: Date | null;
       try {
@@ -81,7 +84,9 @@ export function EditTaskForm({
       if (encoded !== (current[field] ?? null)) changes[field] = encoded;
     }
 
-    const startDate = parseTaskDate("startDate" in changes ? changes.startDate : current.startDate);
+    const startDate = showStartDate
+      ? parseTaskDate("startDate" in changes ? changes.startDate : current.startDate)
+      : undefined;
     const dueDate = parseTaskDate("dueDate" in changes ? changes.dueDate : current.dueDate);
     if (
       Object.hasOwn(changes, "startDate") ||
@@ -141,7 +146,13 @@ export function EditTaskForm({
           projectId: current.projectId,
           ...(current.status === 2 && { status: 2 }),
         });
-        persisted.current = { ...current, ...changes, ...updated, projectId: current.projectId };
+        persisted.current = {
+          ...current,
+          ...changes,
+          ...updated,
+          projectId: current.projectId,
+          modifiedTime: updated?.modifiedTime ?? new Date().toISOString(),
+        };
         updatedFields = true;
         onSave(persisted.current);
       }
@@ -152,6 +163,7 @@ export function EditTaskForm({
           projectId: target.id,
           projectName: target.name,
           projectColor: target.color,
+          modifiedTime: new Date().toISOString(),
         };
         onSave(persisted.current);
       }
@@ -189,7 +201,7 @@ export function EditTaskForm({
       <Form.TextArea id="notes" defaultValue={task[notesField] ?? ""} title="备注" />
       <Form.Separator />
       <ScheduleMode allDay={isAllDay} onChange={setIsAllDay} />
-      <ScheduleFields field="startDate" title="开始" initial={initialStart} allDay={isAllDay} />
+      {showStartDate && <ScheduleFields field="startDate" title="开始" initial={initialStart} allDay={isAllDay} />}
       <ScheduleFields field="dueDate" title="截止" initial={initialDue} allDay={isAllDay} />
       <ReminderDropdown keepExisting />
       <Form.Separator />

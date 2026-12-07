@@ -50,14 +50,17 @@ export function useTaskActions(setTasks: Dispatch<SetStateAction<Task[]>>, onCom
         try {
           const updated = await updateTask({ id: current.id, projectId: current.projectId, items });
           const savedItems = updated?.items ?? items;
+          const modifiedTime = updated?.modifiedTime ?? new Date().toISOString();
           setTasks((tasks) =>
             tasks.map((item) =>
-              item.id === current.id && item.projectId === current.projectId ? { ...item, items: savedItems } : item,
+              item.id === current.id && item.projectId === current.projectId
+                ? { ...item, items: savedItems, modifiedTime }
+                : item,
             ),
           );
           toast.style = Toast.Style.Success;
           toast.title = completed ? "检查项已完成" : "检查项已重新打开";
-          return { ...current, items: savedItems };
+          return { ...current, items: savedItems, modifiedTime };
         } catch (error) {
           toast.style = Toast.Style.Failure;
           toast.title = "更新检查项失败";
@@ -86,7 +89,11 @@ export function useTaskActions(setTasks: Dispatch<SetStateAction<Task[]>>, onCom
         setTasks((current) =>
           current.map((item) =>
             item.id === task.id && item.projectId === task.projectId
-              ? { ...item, dueDate: updated?.dueDate ?? dueDate }
+              ? {
+                  ...item,
+                  dueDate: updated?.dueDate ?? dueDate,
+                  modifiedTime: updated?.modifiedTime ?? new Date().toISOString(),
+                }
               : item,
           ),
         );

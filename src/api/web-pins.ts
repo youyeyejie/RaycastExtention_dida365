@@ -27,7 +27,7 @@ type WebSnapshot = {
 
 async function request<T>(
   token: string,
-  path: "/batch/check/0" | "/batch/task" | `/task/${string}`,
+  path: "/user/status" | "/batch/check/0" | "/batch/task" | `/task/${string}`,
   body?: object,
 ): Promise<T> {
   if (!/^[A-Za-z0-9._~+/%=-]+$/.test(token)) {
@@ -54,6 +54,13 @@ async function request<T>(
   return response.json().catch(() => {
     throw new Error("网页接口未返回预期数据，请检查网页会话。");
   }) as Promise<T>;
+}
+
+export async function hasVipMembership(): Promise<boolean> {
+  const token = getPreferenceValues<Preferences>().webSessionToken?.trim();
+  if (!token) return false;
+  const status = await request<{ pro?: boolean }>(token, "/user/status");
+  return status?.pro === true;
 }
 
 async function readWebTasks(token: string) {

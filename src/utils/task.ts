@@ -125,7 +125,7 @@ function projectSectionTitle(task: Task): string {
   return projectName;
 }
 
-function isInboxProject(projectName: string): boolean {
+export function isInboxProject(projectName: string): boolean {
   return ["inbox", "收集箱", "收件箱"].includes(projectName.toLowerCase());
 }
 

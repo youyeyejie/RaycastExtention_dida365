@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
+import { Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { describeApiError, listRecentlyCompletedTasks } from "./api/dida365.js";
 import { reopenTask } from "./api/web-pins.js";
@@ -9,8 +9,8 @@ import { TaskGroupList } from "./components/task-group-list.js";
 import { useOpenTasks } from "./hooks/use-open-tasks.js";
 import { useTaskActions } from "./hooks/use-task-actions.js";
 import { useTaskPins } from "./hooks/use-task-pins.js";
-import type { Project, Task } from "./types.js";
-import { filterTasksBySearch, groupTasksWithPins, openTasksOnly } from "./utils/task.js";
+import type { Task } from "./types.js";
+import { filterTasksBySearch, groupTasksWithPins, isInboxProject, openTasksOnly } from "./utils/task.js";
 
 export default function Command() {
   const { push } = useNavigation();
@@ -126,12 +126,6 @@ export default function Command() {
       push(<EditTaskForm showStartDate={showStartDate} task={task} projects={projects} onSave={handleSave} />),
     [push, projects, handleSave, showStartDate],
   );
-  const handleProjectFilter = useCallback(
-    () =>
-      push(<ProjectFilter projects={projects} selectedProjectId={selectedProjectId} onSelect={setSelectedProjectId} />),
-    [projects, push, selectedProjectId],
-  );
-
   if (needsSetup) {
     return <SetupTokenView />;
   }
@@ -142,7 +136,22 @@ export default function Command() {
       isLoading={isLoading}
       searchBarPlaceholder="搜索任务、备注或清单…"
       onSearchTextChange={setSearchText}
-      onProjectFilter={handleProjectFilter}
+      searchBarAccessory={
+        <List.Dropdown tooltip="按清单筛选" value={selectedProjectId} onChange={setSelectedProjectId}>
+          <List.Dropdown.Item value="" title="全部清单" icon={Icon.BulletPoints} />
+          {projects.map((project) => (
+            <List.Dropdown.Item
+              key={project.id}
+              value={project.id}
+              title={project.name}
+              icon={{
+                source: project.id === "inbox" || isInboxProject(project.name) ? Icon.Tray : Icon.CheckList,
+                tintColor: project.color,
+              }}
+            />
+          ))}
+        </List.Dropdown>
+      }
       taskGroups={taskGroups}
       onReopen={handleReopen}
       onUndoCompletion={lastCompleted ? undoCompletion : undefined}
@@ -153,41 +162,5 @@ export default function Command() {
       onUpdateChecklistItem={handleUpdateChecklistItem}
       onRefresh={handleRefresh}
     />
-  );
-}
-
-function ProjectFilter({
-  projects,
-  selectedProjectId,
-  onSelect,
-}: {
-  projects: Project[];
-  selectedProjectId: string;
-  onSelect: (id: string) => void;
-}) {
-  const { pop } = useNavigation();
-  const options = [{ id: "", name: "全部清单" }, ...projects];
-  return (
-    <List navigationTitle="按清单筛选" searchBarPlaceholder="搜索清单…">
-      {options.map(({ id, name }) => (
-        <List.Item
-          key={id}
-          id={id || "all-projects"}
-          title={name}
-          icon={id === selectedProjectId ? Icon.Checkmark : undefined}
-          actions={
-            <ActionPanel>
-              <Action
-                title="应用筛选"
-                onAction={() => {
-                  onSelect(id);
-                  pop();
-                }}
-              />
-            </ActionPanel>
-          }
-        />
-      ))}
-    </List>
   );
 }

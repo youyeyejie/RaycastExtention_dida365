@@ -1,14 +1,15 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import type { ComponentProps } from "react";
 import type { Task } from "../types.js";
 import type { TaskGroup } from "../utils/task.js";
 import { didaTimeZone } from "../utils/timezone.js";
-import { ProjectFilterAction, TaskListItem, UndoCompletionAction } from "./task-list-item.js";
+import { TaskListItem, UndoCompletionAction } from "./task-list-item.js";
 
 type TaskGroupListProps = {
   showStartDate: boolean;
   isLoading: boolean;
   searchBarPlaceholder: string;
-  onProjectFilter?: () => void;
+  searchBarAccessory?: ComponentProps<typeof List>["searchBarAccessory"];
   onSearchTextChange: (text: string) => void;
   taskGroups: TaskGroup[];
   onComplete: (task: Task) => Promise<void>;
@@ -25,7 +26,7 @@ export function TaskGroupList({
   showStartDate,
   isLoading,
   searchBarPlaceholder,
-  onProjectFilter,
+  searchBarAccessory,
   onSearchTextChange,
   taskGroups,
   onComplete,
@@ -44,12 +45,12 @@ export function TaskGroupList({
       isShowingDetail
       searchBarPlaceholder={searchBarPlaceholder}
       onSearchTextChange={onSearchTextChange}
+      searchBarAccessory={searchBarAccessory}
       filtering={false}
       throttle
       actions={
-        (onProjectFilter || onRefresh || onUndoCompletion) && (
+        (onRefresh || onUndoCompletion) && (
           <ActionPanel>
-            {onProjectFilter && <ProjectFilterAction onAction={onProjectFilter} />}
             {onRefresh && <Action title="刷新任务" icon={Icon.ArrowClockwise} onAction={onRefresh} />}
             {onUndoCompletion && <UndoCompletionAction onAction={onUndoCompletion} />}
           </ActionPanel>
@@ -72,7 +73,6 @@ export function TaskGroupList({
               onPostponeToToday={onPostponeToToday}
               onEdit={onEdit}
               onTogglePin={onTogglePin}
-              onProjectFilter={onProjectFilter}
               onUpdateChecklistItem={onUpdateChecklistItem}
               onRefresh={onRefresh}
             />

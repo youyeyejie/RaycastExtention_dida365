@@ -19,7 +19,6 @@ export const TaskListItem = memo(function TaskListItem({
   onPostponeToToday,
   onEdit,
   onTogglePin,
-  onProjectFilter,
   onUpdateChecklistItem,
   onRefresh,
 }: {
@@ -33,7 +32,6 @@ export const TaskListItem = memo(function TaskListItem({
   onPostponeToToday: (task: Task, timeZone: string) => Promise<void>;
   onEdit?: (task: Task) => void;
   onTogglePin?: (task: Task) => Promise<void>;
-  onProjectFilter?: () => void;
   onUpdateChecklistItem?: (task: Task, itemIndex: number) => Promise<void>;
   onRefresh?: () => Promise<void>;
 }) {
@@ -62,7 +60,6 @@ export const TaskListItem = memo(function TaskListItem({
             )}
             <Action.CopyToClipboard title="复制任务标题" content={task.title} />
             {onUndoCompletion && <UndoCompletionAction onAction={onUndoCompletion} />}
-            {onProjectFilter && <ProjectFilterAction onAction={onProjectFilter} />}
             {onRefresh && (
               <Action
                 title="刷新任务"
@@ -120,12 +117,11 @@ export const TaskListItem = memo(function TaskListItem({
             <Action
               title={isPinned ? "取消置顶" : "置顶任务"}
               icon={isPinned ? Icon.PinDisabled : Icon.Pin}
-              shortcut={{ modifiers: ["cmd"], key: "p" }}
+              shortcut={{ modifiers: ["cmd"], key: "t" }}
               onAction={() => onTogglePin(task)}
             />
           )}
           {onUndoCompletion && <UndoCompletionAction onAction={onUndoCompletion} />}
-          {onProjectFilter && <ProjectFilterAction onAction={onProjectFilter} />}
           <ChecklistActions task={task} onUpdateChecklistItem={onUpdateChecklistItem} />
           <Action.CopyToClipboard
             title="复制任务标题"
@@ -154,17 +150,6 @@ export const TaskListItem = memo(function TaskListItem({
 export function UndoCompletionAction({ onAction }: { onAction: () => Promise<void> }) {
   return (
     <Action title="撤销上一次完成" icon={Icon.Undo} shortcut={{ modifiers: ["cmd"], key: "z" }} onAction={onAction} />
-  );
-}
-
-export function ProjectFilterAction({ onAction }: { onAction: () => void }) {
-  return (
-    <Action
-      title="按清单筛选"
-      icon={Icon.Filter}
-      shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
-      onAction={onAction}
-    />
   );
 }
 

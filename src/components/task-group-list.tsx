@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import type { ComponentProps } from "react";
-import type { Task } from "../types.js";
+import type { Task, TaskComment } from "../types.js";
 import type { TaskGroup } from "../utils/task.js";
 import { didaTimeZone } from "../utils/timezone.js";
 import { TaskListItem, UndoCompletionAction } from "./task-list-item.js";
@@ -10,6 +10,8 @@ type TaskGroupListProps = {
   isLoading: boolean;
   searchBarPlaceholder: string;
   searchBarAccessory?: ComponentProps<typeof List>["searchBarAccessory"];
+  onSelectionChange?: (id: string | null) => void;
+  commentsByTask?: ReadonlyMap<string, TaskComment[] | null>;
   onSearchTextChange: (text: string) => void;
   taskGroups: TaskGroup[];
   onComplete: (task: Task) => Promise<void>;
@@ -27,6 +29,8 @@ export function TaskGroupList({
   isLoading,
   searchBarPlaceholder,
   searchBarAccessory,
+  onSelectionChange,
+  commentsByTask,
   onSearchTextChange,
   taskGroups,
   onComplete,
@@ -46,6 +50,7 @@ export function TaskGroupList({
       searchBarPlaceholder={searchBarPlaceholder}
       onSearchTextChange={onSearchTextChange}
       searchBarAccessory={searchBarAccessory}
+      onSelectionChange={onSelectionChange}
       filtering={false}
       throttle
       actions={
@@ -64,6 +69,7 @@ export function TaskGroupList({
             <TaskListItem
               key={task.id}
               task={task}
+              comments={commentsByTask?.get(`${task.projectId}:${task.id}`)}
               isPinned={group.isPinned}
               showStartDate={showStartDate}
               timeZone={timeZone}

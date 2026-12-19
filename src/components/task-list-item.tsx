@@ -1,8 +1,8 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import { memo } from "react";
-import type { Task } from "../types.js";
+import type { Task, TaskComment } from "../types.js";
 import { formatCompactTaskDate, formatTaskDate } from "../utils/date.js";
-import { taskDueStatus } from "../utils/task-dates.js";
+import { parseTaskDate, taskDueStatus } from "../utils/task-dates.js";
 import { isChecklistItemCompleted, isChecklistTask, priorityLabel } from "../utils/task.js";
 
 const checklistShortcutKeys: readonly Keyboard.KeyEquivalent[] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
@@ -11,6 +11,7 @@ const dueColors = { overdue: Color.Red, today: Color.Orange, tomorrow: Color.Blu
 export const TaskListItem = memo(function TaskListItem({
   showStartDate,
   task,
+  comments,
   isPinned,
   timeZone,
   onComplete,
@@ -24,6 +25,7 @@ export const TaskListItem = memo(function TaskListItem({
 }: {
   showStartDate: boolean;
   task: Task;
+  comments?: TaskComment[] | null;
   isPinned?: boolean;
   timeZone: string;
   onComplete?: (task: Task) => Promise<void>;
@@ -46,7 +48,7 @@ export const TaskListItem = memo(function TaskListItem({
             ? [{ text: formatCompactTaskDate(task.completedTime, timeZone), tooltip: "完成日期" }]
             : undefined
         }
-        detail={<List.Item.Detail markdown={taskMarkdown(task, timeZone, showStartDate)} />}
+        detail={<List.Item.Detail markdown={taskMarkdown(task, timeZone, showStartDate, comments)} />}
         actions={
           <ActionPanel>
             {onEdit && <Action title="编辑任务" icon={Icon.Pencil} onAction={() => onEdit(task)} />}
@@ -93,7 +95,7 @@ export const TaskListItem = memo(function TaskListItem({
       }}
       title={task.title}
       accessories={dueDate ? [{ text: dueColor ? { value: dueDate, color: dueColor } : dueDate }] : undefined}
-      detail={<List.Item.Detail markdown={taskMarkdown(task, timeZone, showStartDate)} />}
+      detail={<List.Item.Detail markdown={taskMarkdown(task, timeZone, showStartDate, comments)} />}
       actions={
         <ActionPanel>
           {onEdit && <Action title="编辑任务" icon={Icon.Pencil} onAction={() => onEdit(task)} />}
@@ -153,7 +155,34 @@ export function UndoCompletionAction({ onAction }: { onAction: () => Promise<voi
   );
 }
 
-function taskMarkdown(task: Task, timeZone: string, showStartDate: boolean): string {
+function commentBody(text: string): string {
+  const line = text.replace(/\r?\n/g, " ").trim();
+  const links = /\[([^\]]+)\]\((https?:\/\/[^\s<>]+?)\)|https?:\/\/[^\s<>"，。；！？、（）【】]+/gi;
+  let markdown = "";
+  let offset = 0;
+  for (const match of line.matchAll(links)) {
+    const url = match[2] ?? match[0].replace(/[.,;:!?]+$/, "");
+    markdown += escapeMarkdown(line.slice(offset, match.index));
+    const target = url.replace(/\(/g, "%28").replace(/\)/g, "%29");
+    markdown += "[" + escapeMarkdown(match[1] ?? url) + "](" + target + ")";
+    offset = match.index + (match[2] ? match[0].length : url.length);
+  }
+  return markdown + escapeMarkdown(line.slice(offset));
+}
+
+function commentsMarkdown(comments: TaskComment[] | null | undefined, timeZone: string) {
+  if (comments === null) return "### 评论\n\n加载失败，请按 ⌘R 重试。";
+  if (!comments?.length) return "";
+  const entries = comments.map((comment) => {
+    const created = parseTaskDate(comment?.createdTime);
+    const time = created && formatTaskDate(created, timeZone);
+    const body = typeof comment?.title === "string" ? commentBody(comment.title) : "";
+    return `- ${time ?? "时间未知"}：${comment?.replyCommentId ? "回复 · " : ""}${body || "（无文字）"}`;
+  });
+  return `### 评论 · ${comments.length}\n\n${entries.join("\n")}`;
+}
+
+function taskMarkdown(task: Task, timeZone: string, showStartDate: boolean, comments?: TaskComment[] | null): string {
   const date = (value: string) => formatTaskDate(value, timeZone, Boolean(task.isAllDay));
   const summary = [
     escapeMarkdown(task.projectName || "收集箱"),
@@ -168,21 +197,28 @@ function taskMarkdown(task: Task, timeZone: string, showStartDate: boolean): str
   ]
     .filter(Boolean)
     .join(" · ");
-  const notes = isChecklistTask(task) ? task.desc || task.content : task.content || task.desc;
+  const notes = (isChecklistTask(task) ? task.desc || task.content : task.content || task.desc)?.trim();
   const items = task.items ?? [];
   const completed = items.filter(isChecklistItemCompleted).length;
   const checklist = items.length
-    ? `**检查项 ${completed}/${items.length}**\n\n${items
-        .map((item) => `- ${isChecklistItemCompleted(item) ? "☑" : "☐"} ${escapeMarkdown(item.title)}`)
-        .join("\n")}`
+    ? `### 检查项 · ${completed}/${items.length}\n\n${items
+        .map((item) => `${isChecklistItemCompleted(item) ? "☑" : "☐"} ${escapeMarkdown(item.title)}`)
+        .join("\n\n")}`
     : "";
 
-  // The detail renderer collapses empty Markdown lines.
   const completion =
     task.status === 2 && task.completedTime && `完成于 ${formatTaskDate(task.completedTime, timeZone)}`;
-  return [`## ${escapeMarkdown(task.title)}`, "&nbsp;", summary, completion, schedule, notes, checklist]
+  const overview = [summary, completion, schedule].filter(Boolean).join("\n\n");
+  // Tinycast collapses empty Markdown lines, so use one spacer between visible sections.
+  return [
+    `## ${escapeMarkdown(task.title)}`,
+    overview,
+    notes && `### 备注\n\n${notes}`,
+    checklist,
+    commentsMarkdown(comments, timeZone),
+  ]
     .filter(Boolean)
-    .join("\n\n");
+    .join("\n\n&nbsp;\n\n");
 }
 
 function ChecklistActions({

@@ -3,13 +3,16 @@ import { didaTimeZone } from "./timezone.js";
 
 const dateKeyFormatters = new Map<string, Intl.DateTimeFormat>();
 
-export function parseTaskDate(value?: string | null): Date | undefined {
-  if (!value) {
-    return undefined;
+export function parseTaskDate(value?: unknown): Date | undefined {
+  if (typeof value !== "string" && typeof value !== "number") return undefined;
+  const input = typeof value === "string" ? value.trim() : value;
+  let date: Date;
+  if (typeof input === "number" || /^\d{10}(?:\d{3})?$/.test(input)) {
+    const timestamp = Number(input);
+    date = new Date(Math.abs(timestamp) < 1e11 ? timestamp * 1000 : timestamp);
+  } else {
+    date = new Date(input.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
   }
-
-  const normalized = value.replace(/([+-]\d{2})(\d{2})$/, "$1:$2");
-  const date = new Date(normalized);
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 

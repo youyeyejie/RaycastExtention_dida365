@@ -7,6 +7,12 @@ export type Project = {
 
 export type TaskPriority = 0 | 1 | 3 | 5;
 
+export type TaskComment = {
+  title: string;
+  createdTime?: string | number | null;
+  replyCommentId?: string;
+};
+
 export type ChecklistItem = {
   id?: string;
   title: string;

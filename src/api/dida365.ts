@@ -1,6 +1,6 @@
 import { getPreferenceValues } from "@raycast/api";
 import { MissingApiTokenError, openDidaSettingsOnce } from "../setup.js";
-import type { CreateTaskInput, Project, ProjectData, Task } from "../types.js";
+import type { CreateTaskInput, Project, ProjectData, Task, TaskComment } from "../types.js";
 
 const API_BASE_URL = "https://api.dida365.com/open/v1";
 
@@ -60,6 +60,15 @@ export async function listProjects(): Promise<Project[]> {
 
 export async function getProjectData(projectId: string): Promise<ProjectData> {
   return request<ProjectData>(`/project/${encodeURIComponent(projectId)}/data`);
+}
+
+export async function listTaskComments(projectId: string, taskId: string): Promise<TaskComment[]> {
+  const comments = await request<TaskComment[]>(
+    `/project/${encodeURIComponent(projectId)}/task/${encodeURIComponent(taskId)}/comments`,
+  );
+  if (!comments) return [];
+  if (!Array.isArray(comments)) throw new Error("评论数据格式异常");
+  return comments;
 }
 
 export async function listOpenTasks() {

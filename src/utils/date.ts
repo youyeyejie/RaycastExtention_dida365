@@ -25,13 +25,14 @@ export function toDidaDate(date?: Date | null, timeZone = didaTimeZone()): strin
   )}:${pad(date.getSeconds())}${sign}${hours}${minutes}`;
 }
 
-export function formatTaskDate(value?: string, timeZone = didaTimeZone(), isAllDay = false): string {
+export function formatTaskDate(value?: string | Date, timeZone = didaTimeZone(), isAllDay = false): string {
   if (!value) {
     return "未设置日期";
   }
 
-  const date = parseTaskDate(value);
-  return date ? taskDateFormatter(timeZone, isAllDay ? "day" : "time").format(date) : value;
+  const date = value instanceof Date ? value : parseTaskDate(value);
+  if (!date || Number.isNaN(date.getTime())) return typeof value === "string" ? value : "未设置日期";
+  return taskDateFormatter(timeZone, isAllDay ? "day" : "time").format(date);
 }
 
 export function postponeDueDateToToday(task: Task, timeZone: string, now = new Date()): string | undefined {

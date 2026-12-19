@@ -1,6 +1,6 @@
 import { Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { describeApiError, listRecentlyCompletedTasks } from "./api/dida365.js";
+import { describeApiError, listRecentlyCompletedTasks, listTaskComments } from "./api/dida365.js";
 import { reopenTask } from "./api/web-pins.js";
 import { isMissingApiToken } from "./setup.js";
 import { EditTaskForm } from "./components/edit-task-form.js";
@@ -9,13 +9,15 @@ import { TaskGroupList } from "./components/task-group-list.js";
 import { useOpenTasks } from "./hooks/use-open-tasks.js";
 import { useTaskActions } from "./hooks/use-task-actions.js";
 import { useTaskPins } from "./hooks/use-task-pins.js";
-import type { Task } from "./types.js";
+import type { Task, TaskComment } from "./types.js";
 import { filterTasksBySearch, groupTasksWithPins, isInboxProject, openTasksOnly } from "./utils/task.js";
 
 export default function Command() {
   const { push } = useNavigation();
   const [searchText, setSearchText] = useState("");
   const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [selection, setSelection] = useState<string | null>(null);
+  const [commentsByTask, setCommentsByTask] = useState(new Map<string, TaskComment[] | null>());
   const { pinnedIds, refreshPins, togglePin } = useTaskPins();
   const { tasks, projects, setTasks, showStartDate, isLoading, needsSetup, loadTasks } = useOpenTasks({
     loadErrorTitle: "加载任务失败",
@@ -79,7 +81,36 @@ export default function Command() {
     return groups;
   }, [filteredTasks, pinnedIds, completedTasks, projects, selectedProjectId, searchText]);
 
+  const selectedTask = useMemo(() => {
+    if (selection) {
+      for (const group of taskGroups) {
+        const selected = group.tasks.find(
+          (task) => (task.status === 2 ? `completed-${task.id}` : task.id) === selection,
+        );
+        if (selected) return selected;
+      }
+    }
+    return taskGroups[0]?.tasks[0];
+  }, [selection, taskGroups]);
+  const selectedId = selectedTask?.id;
+  const projectId = selectedTask?.projectId;
+  useEffect(() => {
+    if (!selectedId || !projectId) return;
+    const key = `${projectId}:${selectedId}`;
+    if (commentsByTask.has(key)) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      const comments = await listTaskComments(projectId, selectedId).catch(() => null);
+      if (active) setCommentsByTask((current) => new Map(current).set(key, comments));
+    }, 180);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [projectId, selectedId, commentsByTask]);
+
   const handleRefresh = useCallback(async () => {
+    setCommentsByTask(new Map());
     await Promise.all([loadTasks(), refreshPins(), loadHistory()]);
   }, [loadTasks, refreshPins, loadHistory]);
 
@@ -136,6 +167,8 @@ export default function Command() {
       isLoading={isLoading}
       searchBarPlaceholder="搜索任务、备注或清单…"
       onSearchTextChange={setSearchText}
+      onSelectionChange={setSelection}
+      commentsByTask={commentsByTask}
       searchBarAccessory={
         <List.Dropdown tooltip="按清单筛选" value={selectedProjectId} onChange={setSelectedProjectId}>
           <List.Dropdown.Item value="" title="全部清单" icon={Icon.BulletPoints} />

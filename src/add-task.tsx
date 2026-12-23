@@ -1,18 +1,18 @@
 import { Action, ActionPanel, Form, Keyboard, showToast, Toast, useNavigation } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { createTask, describeApiError, listProjects } from "./api/dida365.js";
-import { PriorityDropdown, ProjectDropdown, ReminderDropdown } from "./components/form-fields.js";
+import { hasVipMembership } from "./api/web-pins.js";
+import { PriorityDropdown, ProjectDropdown } from "./components/form-fields.js";
 import { SetupTokenView } from "./components/setup-token-view.js";
 import { isMissingApiToken } from "./setup.js";
 import type { Project, TaskPriority } from "./types.js";
 import { reminderTrigger, toDidaDate } from "./utils/date.js";
-import { ScheduleMode, ScheduleFields, readSchedule } from "./components/schedule-fields.js";
+import { ScheduleFields, readSchedule, type ScheduleValues } from "./components/schedule-fields.js";
 import { didaTimeZone } from "./utils/timezone.js";
 
-type Values = {
+type Values = ScheduleValues & {
   title: string;
   projectId?: string;
-  dueDate: string;
   priority: string;
   reminder: string;
   content?: string;
@@ -24,11 +24,15 @@ export default function Command() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isAllDay, setIsAllDay] = useState(true);
+  const [showStartDate, setShowStartDate] = useState(false);
   const [needsSetup, setNeedsSetup] = useState(false);
 
   useEffect(() => {
-    listProjects()
-      .then(setProjects)
+    Promise.all([listProjects(), hasVipMembership().catch(() => false)])
+      .then(([loaded, isVip]) => {
+        setProjects(loaded);
+        setShowStartDate(isVip);
+      })
       .catch(async (error) => {
         if (isMissingApiToken(error)) {
           setNeedsSetup(true);
@@ -62,16 +66,24 @@ export default function Command() {
 
     try {
       const timeZone = didaTimeZone();
+      const startDate = showStartDate ? readSchedule(values, "startDate", null, isAllDay, timeZone) : null;
       const dueDate = readSchedule(values, "dueDate", null, isAllDay, timeZone);
+      if (startDate && dueDate && startDate > dueDate) {
+        toast.style = Toast.Style.Failure;
+        toast.title = "截止时间不能早于开始时间";
+        return;
+      }
+      const scheduled = Boolean(startDate || dueDate);
       await createTask({
         title,
         projectId: values.projectId || undefined,
         content: values.content?.trim() || undefined,
+        startDate: toDidaDate(startDate, timeZone),
         dueDate: toDidaDate(dueDate, timeZone),
         timeZone,
-        isAllDay: Boolean(dueDate && isAllDay),
+        isAllDay: scheduled && isAllDay,
         priority: Number(values.priority) as TaskPriority,
-        reminders: dueDate ? reminderTrigger(values.reminder) : undefined,
+        reminders: scheduled ? reminderTrigger(values.reminder) : undefined,
         items: parseChecklist(values.checklist),
       });
 
@@ -105,8 +117,7 @@ export default function Command() {
       <PriorityDropdown />
       <Form.Separator />
 
-      <ScheduleMode allDay={isAllDay} onChange={setIsAllDay} />
-      <ScheduleFields field="dueDate" title="截止" allDay={isAllDay} scheduledFields={<ReminderDropdown />} />
+      <ScheduleFields showStartDate={showStartDate} allDay={isAllDay} onModeChange={setIsAllDay} />
       <Form.Separator />
       <Form.TextArea id="checklist" title="检查项" placeholder="每行一项" />
     </Form>

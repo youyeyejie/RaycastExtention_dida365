@@ -1,6 +1,6 @@
-import { Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
+import { Alert, confirmAlert, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { describeApiError, listRecentlyCompletedTasks, listTaskComments } from "./api/dida365.js";
+import { deleteTask, describeApiError, listRecentlyCompletedTasks, listTaskComments } from "./api/dida365.js";
 import { reopenTask } from "./api/web-pins.js";
 import { isMissingApiToken } from "./setup.js";
 import { EditTaskForm } from "./components/edit-task-form.js";
@@ -114,6 +114,39 @@ export default function Command() {
     await Promise.all([loadTasks(), refreshPins(), loadHistory()]);
   }, [loadTasks, refreshPins, loadHistory]);
 
+  const deleting = useRef(new Set<string>());
+  const handleDelete = useCallback(
+    async (task: Task) => {
+      if (deleting.current.has(task.id)) return;
+      deleting.current.add(task.id);
+      try {
+        const confirmed = await confirmAlert({
+          title: "删除任务？",
+          message: task.title,
+          primaryAction: { title: "删除", style: Alert.ActionStyle.Destructive },
+          dismissAction: { title: "取消" },
+        });
+        if (!confirmed) return;
+        await deleteTask(task);
+        historyRequest.current++;
+        setLastCompletedId((latest) => (latest === task.id ? undefined : latest));
+        setTasks((current) => current.filter((item) => item.id !== task.id));
+        setCompletedTasks((current) => current.filter((item) => item.id !== task.id));
+        setCommentsByTask((current) => {
+          const next = new Map(current);
+          next.delete(`${task.projectId}:${task.id}`);
+          return next;
+        });
+        await showToast({ style: Toast.Style.Success, title: "任务已删除" });
+      } catch (error) {
+        await showToast({ style: Toast.Style.Failure, title: "删除任务失败", message: describeApiError(error) });
+      } finally {
+        deleting.current.delete(task.id);
+      }
+    },
+    [setTasks],
+  );
+
   const reopening = useRef(new Set<string>());
   const handleReopen = useCallback(
     async (task: Task) => {
@@ -186,6 +219,7 @@ export default function Command() {
         </List.Dropdown>
       }
       taskGroups={taskGroups}
+      onDelete={handleDelete}
       onReopen={handleReopen}
       onUndoCompletion={lastCompleted ? undoCompletion : undefined}
       onComplete={handleComplete}

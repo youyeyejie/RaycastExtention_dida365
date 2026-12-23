@@ -16,6 +16,7 @@ type TaskGroupListProps = {
   taskGroups: TaskGroup[];
   onComplete: (task: Task) => Promise<void>;
   onUndoCompletion?: () => Promise<void>;
+  onDelete?: (task: Task) => Promise<void>;
   onReopen?: (task: Task) => Promise<void>;
   onPostponeToToday: (task: Task, timeZone: string) => Promise<void>;
   onEdit?: (task: Task) => void;
@@ -34,6 +35,7 @@ export function TaskGroupList({
   onSearchTextChange,
   taskGroups,
   onComplete,
+  onDelete,
   onReopen,
   onUndoCompletion,
   onPostponeToToday,
@@ -73,6 +75,7 @@ export function TaskGroupList({
               isPinned={group.isPinned}
               showStartDate={showStartDate}
               timeZone={timeZone}
+              onDelete={onDelete}
               onReopen={onReopen}
               onUndoCompletion={onUndoCompletion}
               onComplete={onComplete}

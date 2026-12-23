@@ -152,6 +152,12 @@ export async function moveTask(task: Pick<Task, "id" | "projectId">, toProjectId
   });
 }
 
+export async function deleteTask(task: Pick<Task, "id" | "projectId">): Promise<void> {
+  await request<void>(`/project/${encodeURIComponent(task.projectId)}/task/${encodeURIComponent(task.id)}`, {
+    method: "DELETE",
+  });
+}
+
 export async function completeTask(task: Pick<Task, "id" | "projectId">): Promise<void> {
   await request<void>(`/project/${encodeURIComponent(task.projectId)}/task/${encodeURIComponent(task.id)}/complete`, {
     method: "POST",

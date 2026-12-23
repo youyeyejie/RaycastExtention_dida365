@@ -15,6 +15,7 @@ export const TaskListItem = memo(function TaskListItem({
   isPinned,
   timeZone,
   onComplete,
+  onDelete,
   onReopen,
   onUndoCompletion,
   onPostponeToToday,
@@ -30,6 +31,7 @@ export const TaskListItem = memo(function TaskListItem({
   timeZone: string;
   onComplete?: (task: Task) => Promise<void>;
   onUndoCompletion?: () => Promise<void>;
+  onDelete?: (task: Task) => Promise<void>;
   onReopen?: (task: Task) => Promise<void>;
   onPostponeToToday: (task: Task, timeZone: string) => Promise<void>;
   onEdit?: (task: Task) => void;
@@ -37,6 +39,15 @@ export const TaskListItem = memo(function TaskListItem({
   onUpdateChecklistItem?: (task: Task, itemIndex: number) => Promise<void>;
   onRefresh?: () => Promise<void>;
 }) {
+  const deleteAction = onDelete && (
+    <Action
+      title="删除任务"
+      icon={Icon.Trash}
+      style={Action.Style.Destructive}
+      shortcut={{ modifiers: ["cmd"], key: "delete" }}
+      onAction={() => onDelete(task)}
+    />
+  );
   if (task.status === 2) {
     return (
       <List.Item
@@ -70,6 +81,7 @@ export const TaskListItem = memo(function TaskListItem({
                 onAction={onRefresh}
               />
             )}
+            {deleteAction}
           </ActionPanel>
         }
       />
@@ -143,6 +155,7 @@ export const TaskListItem = memo(function TaskListItem({
               onAction={onRefresh}
             />
           )}
+          {deleteAction}
         </ActionPanel>
       }
     />
@@ -196,7 +209,7 @@ function taskMarkdown(task: Task, timeZone: string, showStartDate: boolean, comm
     task.dueDate && `截止 ${date(task.dueDate)}`,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join("\n\n");
   const notes = (isChecklistTask(task) ? task.desc || task.content : task.content || task.desc)?.trim();
   const items = task.items ?? [];
   const completed = items.filter(isChecklistItemCompleted).length;

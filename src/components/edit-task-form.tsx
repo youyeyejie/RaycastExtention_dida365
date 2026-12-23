@@ -6,16 +6,14 @@ import { reminderTrigger, toDidaDate } from "../utils/date.js";
 import { parseTaskDate } from "../utils/task-dates.js";
 import { isChecklistTask } from "../utils/task.js";
 import { dateInTimeZone, didaTimeZone } from "../utils/timezone.js";
-import { ScheduleMode, ScheduleFields, readSchedule } from "./schedule-fields.js";
-import { PriorityDropdown, ReminderDropdown } from "./form-fields.js";
+import { ScheduleFields, readSchedule, type ScheduleValues } from "./schedule-fields.js";
+import { PriorityDropdown } from "./form-fields.js";
 
-type Values = {
+type Values = ScheduleValues & {
   title: string;
   notes: string;
   projectId: string;
   priority: string;
-  startDate: string;
-  dueDate: string;
   reminder: string;
   newItems?: string;
 } & Partial<Record<`item-${number}`, string>>;
@@ -71,7 +69,7 @@ export function EditTaskForm({
       ["dueDate", initialDue],
     ] as const) {
       if (field === "startDate" && !showStartDate) continue;
-      if (values[field] === "existing" && isAllDay && !allDayChanged) continue;
+      if (values[field] === "existing" && !values[`${field}Custom`]?.trim() && isAllDay && !allDayChanged) continue;
       let chosen: Date | null;
       try {
         chosen = readSchedule(values, field, initial, isAllDay, timeZone);
@@ -200,10 +198,14 @@ export function EditTaskForm({
       <PriorityDropdown priority={task.priority} />
       <Form.TextArea id="notes" defaultValue={task[notesField] ?? ""} title="备注" />
       <Form.Separator />
-      <ScheduleMode allDay={isAllDay} onChange={setIsAllDay} />
-      {showStartDate && <ScheduleFields field="startDate" title="开始" initial={initialStart} allDay={isAllDay} />}
-      <ScheduleFields field="dueDate" title="截止" initial={initialDue} allDay={isAllDay} />
-      <ReminderDropdown keepExisting />
+      <ScheduleFields
+        showStartDate={showStartDate}
+        allDay={isAllDay}
+        onModeChange={setIsAllDay}
+        initialStart={initialStart}
+        initialDue={initialDue}
+        editing
+      />
       <Form.Separator />
       {task.items?.map((item, index) => (
         <Form.TextField
